@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Museum Explorer</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+
+<body>
+  <header>
+    <h1>Histora<span>X</span></h1>
+  </header>
+  <div class="container">
+    <div class="search-section">
+      <div class="search-container">
+        <input type="text" id="categorySearch" placeholder="Search by category code (e.g. M-01)..."
+          oninput="filterArtifacts()">
+        <button class="filter-toggle" onclick="toggleFilters()">
+          <svg viewBox="0 0 24 24" width="20" height="20">
+            <path fill="currentColor" d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z" />
+          </svg>
+          Filter
+        </button>
+      </div>
+
+      <div class="filter-panel" id="filterPanel">
+        <div class="filter-group">
+          <label>Material</label>
+          <select id="materialFilter" onchange="filterArtifacts()">
+            <option value="">All Materials</option>
+            <option value="bronze">Bronze</option>
+            <option value="stone">Stone</option>
+            <option value="panel">Panel/Oil</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Region</label>
+          <select id="regionFilter" onchange="filterArtifacts()">
+            <option value="">All Regions</option>
+            <option value="Europe">Europe</option>
+            <option value="Africa">Africa</option>
+            <option value="Asia">Asia</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Period</label>
+          <select id="yearFilter" onchange="filterArtifacts()">
+            <option value="">All Periods</option>
+            <option value="ancient">Ancient (Before 1000)</option>
+            <option value="renaissance">Renaissance (1300-1600)</option>
+            <option value="modern">Modern (After 1800)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="artifact-grid" id="artifactGrid">
+      <a th:each="artifact : ${artifacts}" th:href="@{/artifact/{id}(id=${artifact.id})}" class="artifact-card"
+        th:data-category="${artifact.categoryCode}" th:data-material="${artifact.material}"
+        th:data-region="${artifact.region}" th:data-year="${artifact.year}">
+        <div class="card-top">
+          <span class="category-code" th:text="${artifact.categoryCode}">CODE</span>
+        </div>
+        <div class="card-middle">
+          <img th:src="${artifact.imageUrl}" th:alt="${artifact.name}" class="card-image">
+        </div>
+        <div class="card-bottom">
+          <h3 class="card-title" th:text="${artifact.name}">Artifact Name</h3>
+        </div>
+      </a>
+    </div>
+  </div>
+
+  <script>
+    function toggleFilters() {
+      const panel = document.getElementById('filterPanel');
+      panel.classList.toggle('active');
+    }
+
+    function filterArtifacts() {
+      const query = document.getElementById('categorySearch').value.toUpperCase();
+      const material = document.getElementById('materialFilter').value.toLowerCase();
+      const region = document.getElementById('regionFilter').value;
+      const yearType = document.getElementById('yearFilter').value;
+      const cards = document.querySelectorAll('.artifact-card');
+
+      cards.forEach(card => {
+        const cardCategory = card.getAttribute('data-category').toUpperCase();
+        const cardMaterial = card.getAttribute('data-material').toLowerCase();
+        const cardRegion = card.getAttribute('data-region');
+        const cardYear = parseInt(card.getAttribute('data-year'));
+
+        let matchesSearch = cardCategory.includes(query);
+        let matchesMaterial = !material || cardMaterial.includes(material);
+        let matchesRegion = !region || cardRegion === region;
+        let matchesYear = true;
+
+        if (yearType === 'ancient') matchesYear = cardYear < 1000;
+        else if (yearType === 'renaissance') matchesYear = cardYear >= 1300 && cardYear <= 1600;
+        else if (yearType === 'modern') matchesYear = cardYear > 1800;
+
+        if (matchesSearch && matchesMaterial && matchesRegion && matchesYear) {
+          card.style.display = 'flex';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    }
+  </script>
+</body>
+
+</html>

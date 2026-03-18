@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Q&A - Museum Explorer</title>
+  <link rel="stylesheet" th:href="@{/css/style.css(v=${#dates.format(#dates.createNow(), 'yyyyMMddHHmmss')})}">
+</head>
+
+<body>
+  <div class="container">
+    <div class="qa-container">
+      <div class="qa-header">
+        <div class="qa-header-main">
+          <div class="qa-title-wrapper">
+            <h3>Ask about <span th:text="${artifact.name}">the artifact</span></h3>
+            <p class="qa-subtitle">Try asking about its material, history, or creator.</p>
+          </div>
+          <img th:src="${artifact.imageUrl}" th:alt="${artifact.name}" class="qa-header-thumbnail">
+        </div>
+      </div>
+      <div class="chat-box" id="chatBox">
+        <div class="message bot">
+          <div class="msg-content">Hello! I am your museum guide. What would you like to know about <strong th:text="${artifact.name}"></strong>?</div>
+          <div class="msg-timestamp" th:text="${#dates.format(#dates.createNow(), 'HH:mm')}">14:30</div>
+        </div>
+      </div>
+      <div class="input-area">
+        <input type="hidden" id="subjectName" th:value="${artifact.name}">
+        <input type="text" id="questionInput" placeholder="e.g., What is its material?"
+          onkeypress="handleKeyPress(event)">
+        <button onclick="askQuestion()">Ask</button>
+      </div>
+    </div>
+  </div>
+  <script th:inline="javascript">
+    function handleKeyPress(e) { if (e.key === 'Enter') askQuestion(); }
+    
+    function getCurrentTime() {
+      const now = new Date();
+      return now.getHours().toString().padStart(2, '0') + ':' + 
+             now.getMinutes().toString().padStart(2, '0');
+    }
+
+    function createMessage(text, type) {
+      const msgDiv = document.createElement('div');
+      msgDiv.className = `message ${type}`;
+      
+      const contentDiv = document.createElement('div');
+      contentDiv.className = 'msg-content';
+      contentDiv.textContent = text;
+      
+      const timeDiv = document.createElement('div');
+      timeDiv.className = 'msg-timestamp';
+      timeDiv.textContent = getCurrentTime();
+      
+      msgDiv.appendChild(contentDiv);
+      msgDiv.appendChild(timeDiv);
+      return msgDiv;
+    }
+
+    function askQuestion() {
+      const input = document.getElementById('questionInput');
+      const question = input.value.trim();
+      const subject = document.getElementById('subjectName').value;
+      const chatBox = document.getElementById('chatBox');
+      if (!question) return;
+      
+      chatBox.appendChild(createMessage(question, 'user'));
+      input.value = '';
+      input.disabled = true;
+      scrollToBottom();
+      
+      setTimeout(() => {
+        fetch('/qa/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: `subject=${encodeURIComponent(subject)}&question=${encodeURIComponent(question)}`
+        })
+          .then(response => response.text())
+          .then(answer => {
+            chatBox.appendChild(createMessage(answer, 'bot'));
+            input.disabled = false;
+            input.focus();
+            scrollToBottom();
+          })
+          .catch(error => {
+            const errorMsg = createMessage("Error connecting to the knowledge graph.", 'bot');
+            errorMsg.style.color = '#e74c3c';
+            chatBox.appendChild(errorMsg);
+            input.disabled = false;
+          });
+      }, 500);
+    }
+    function scrollToBottom() {
+      const chatBox = document.getElementById('chatBox');
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+  </script>
+</body>
+
+</html>
