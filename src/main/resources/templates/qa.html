@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Q&A - Museum Explorer</title>
+  <link rel="stylesheet" th:href="@{/css/style.css(v=${#dates.format(#dates.createNow(), 'yyyyMMddHHmmss')})}">
+  <script th:src="@{/js/theme-init.js}"></script>
+</head>
+
+<body>
+  <div class="container">
+    <div class="qa-container" style="view-transition-name: qa-box;">
+      <div class="qa-header">
+        <div class="qa-header-main">
+          <div class="qa-title-wrapper">
+            <h3>Ask about <span th:text="${artifact.name}">the artifact</span></h3>
+            <p class="qa-subtitle">Try asking about its material, history, or creator.</p>
+          </div>
+          <img th:src="${artifact.imageUrl}" th:alt="${artifact.name}" class="qa-header-thumbnail">
+        </div>
+      </div>
+      <div class="chat-box" id="chatBox">
+        <div class="message bot">
+          <div class="msg-content">Hello! I am your museum guide. What would you like to know about <strong
+              th:text="${artifact.name}"></strong>?</div>
+          <div class="msg-timestamp" th:text="${#dates.format(#dates.createNow(), 'HH:mm:ss')}">14:30</div>
+        </div>
+      </div>
+      <div class="input-area">
+        <input type="hidden" id="subjectName" th:value="${artifact.name}">
+        <input type="text" id="questionInput" placeholder="e.g., What is its material?"
+          onkeypress="handleKeyPress(event)">
+        <button onclick="askQuestion()">Ask</button>
+      </div>
+    </div>
+  </div>
+  <script th:inline="javascript">
+    function handleKeyPress(e) { if (e.key === 'Enter') askQuestion(); }
+
+    function getCurrentTime() {
+      const now = new Date();
+      return now.getHours().toString().padStart(2, '0') + ':' +
+        now.getMinutes().toString().padStart(2, '0') + ':' +
+        now.getSeconds().toString().padStart(2, '0');
+    }
+
+    function createMessage(text, type, isTyping = false) {
+      const msgDiv = document.createElement('div');
+      msgDiv.className = `message ${type}`;
+      if (isTyping) msgDiv.id = 'typingIndicator';
+
+      const contentWrapper = document.createElement('div');
+      contentWrapper.className = 'msg-content';
+
+      if (isTyping) {
+        contentWrapper.innerHTML = `
+          <div class="typing-indicator">
+            <div class="dot"></div>
+            <div class="dot"></div>
+            <div class="dot"></div>
+          </div>`;
+      } else {
+        contentWrapper.textContent = text;
+      }
+
+      const timeDiv = document.createElement('div');
+      timeDiv.className = 'msg-timestamp';
+      timeDiv.textContent = getCurrentTime();
+
+      msgDiv.appendChild(contentWrapper);
+      if (!isTyping) msgDiv.appendChild(timeDiv);
+      return msgDiv;
+    }
+
+    function askQuestion() {
+      const input = document.getElementById('questionInput');
+      const question = input.value.trim();
+      const subject = document.getElementById('subjectName').value;
+      const chatBox = document.getElementById('chatBox');
+      if (!question) return;
+
+      // Add user message
+      chatBox.appendChild(createMessage(question, 'user'));
+      input.value = '';
+      input.disabled = true;
+      isBotResponding = true;
+      clearTimeout(idleTimer);
+
+      // Show typing indicator
+      const indicator = createMessage('', 'bot', true);
+      chatBox.appendChild(indicator);
+      scrollToBottom();
+
+      setTimeout(() => {
+        fetch('/qa/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: `subject=${encodeURIComponent(subject)}&question=${encodeURIComponent(question)}`
+        })
+          .then(response => response.text())
+          .then(answer => {
+            // Remove typing indicator
+            const indicatorNode = document.getElementById('typingIndicator');
+            if (indicatorNode) indicatorNode.remove();
+
+            // Add bot message
+            chatBox.appendChild(createMessage(answer, 'bot'));
+            input.disabled = false;
+            input.focus();
+            isBotResponding = false;
+            resetIdleTimer();
+            scrollToBottom();
+          })
+          .catch(error => {
+            const indicatorNode = document.getElementById('typingIndicator');
+            if (indicatorNode) indicatorNode.remove();
+
+            const errorMsg = createMessage("Error connecting to the museum knowledge graph.", 'bot');
+            errorMsg.style.color = '#e74c3c';
+            chatBox.appendChild(errorMsg);
+            input.disabled = false;
+            isBotResponding = false;
+            resetIdleTimer();
+            scrollToBottom();
+          });
+      }, 800);
+    }
+    function scrollToBottom() {
+      const chatBox = document.getElementById('chatBox');
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    // --- Idle Timer Logic ---
+    let idleTimer;
+    let isBotResponding = false;
+    const IDLE_TIMEOUT = 120000; // 1 minute
+
+    function resetIdleTimer() {
+      clearTimeout(idleTimer);
+      if (!isBotResponding) {
+        idleTimer = setTimeout(() => {
+          const artifactId = /*[[${artifact.id}]]*/ 0;
+          window.location.href = `/artifact/${artifactId}`;
+        }, IDLE_TIMEOUT);
+      }
+    }
+
+    // Listen for activity
+    ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(event => {
+      window.addEventListener(event, resetIdleTimer);
+    });
+
+    // Initialize timer on page load
+    resetIdleTimer();
+
+  </script>
+</body>
+
+</html>

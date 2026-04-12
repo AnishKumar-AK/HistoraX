@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Artifact Details - Museum Explorer</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}">
+  <script th:src="@{/js/theme-init.js}"></script>
+</head>
+
+<body>
+  <div class="container">
+    <div class="details-card">
+      <div class="details-hero" onclick="toggleDescription()">
+        <img th:src="${artifact.imageUrl}" th:alt="${artifact.name}" class="details-hero-image"
+             th:style="'view-transition-name: artifact-img-' + ${artifact.id}">
+        <h2 class="hero-title" th:text="${artifact.name}"
+            th:style="'view-transition-name: artifact-title-' + ${artifact.id}">Artifact Name</h2>
+        <p class="hero-description" id="heroDesc" th:text="${artifact.description}">Artifact description.</p>
+        <a th:href="@{/qa/{id}(id=${artifact.id})}" class="learn-more-btn" onclick="event.stopPropagation()">Learn More
+          and Ask Questions</a>
+      </div>
+    </div>
+  </div>
+  <script>
+    function toggleDescription() {
+      const desc = document.getElementById('heroDesc');
+      desc.classList.toggle('hidden');
+    }
+  </script>
+</body>
+
+</html>
